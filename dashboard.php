@@ -1,11 +1,9 @@
+
 <?php
-// Start de sessie
 session_start();
 
 // Controleer of de gebruiker is ingelogd
 if (!isset($_SESSION["user_id"])) {
-
-    // Niet ingelogd? Terug naar de loginpagina
     header("Location: login.php");
     exit;
 }
@@ -22,12 +20,10 @@ if (!isset($_SESSION["user_id"])) {
 
 <body>
 
-    <!-- Toon de naam van de ingelogde gebruiker -->
-    <h1>Welkom <?php echo htmlspecialchars($_SESSION["name"]); ?></h1>
+    <h1>Welkom <?= htmlspecialchars($_SESSION["name"]) ?></h1>
 
     <p>Je bent succesvol ingelogd bij FindIt.</p>
 
-    <!-- Navigatie naar de belangrijkste functies -->
     <ul>
         <li>
             <a href="report-lost.php">Verloren voorwerp melden</a>
@@ -41,16 +37,21 @@ if (!isset($_SESSION["user_id"])) {
             <a href="found-items.php">Gevonden voorwerpen bekijken</a>
         </li>
 
-        
         <?php if ($_SESSION["role"] == "medewerker"): ?>
-        <li>
-            <a href="report-found.php">Gevonden voorwerp registreren</a>
-        </li>
-        <li>
-            <a href="propose-match.php">Matches voorstellen</a>
-        </li>
-        <?php endif; ?>
 
+            <li>
+                <a href="report-found.php">Gevonden voorwerp registreren</a>
+            </li>
+
+            <li>
+                <a href="propose-match.php">Matches voorstellen</a>
+            </li>
+
+            <li>
+                <a href="match-overview.php">Matchoverzicht bekijken</a>
+            </li>
+
+        <?php endif; ?>
 
         <li>
             <a href="logout.php">Uitloggen</a>
@@ -58,5 +59,4 @@ if (!isset($_SESSION["user_id"])) {
     </ul>
 
 </body>
-
 </html>
