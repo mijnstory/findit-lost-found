@@ -41,11 +41,16 @@ if (!isset($_SESSION["user_id"])) {
             <a href="found-items.php">Gevonden voorwerpen bekijken</a>
         </li>
 
+        
         <?php if ($_SESSION["role"] == "medewerker"): ?>
-            <li>
-                <a href="report-found.php">Gevonden voorwerp registreren</a>
-            </li>
+        <li>
+            <a href="report-found.php">Gevonden voorwerp registreren</a>
+        </li>
+        <li>
+            <a href="propose-match.php">Matches voorstellen</a>
+        </li>
         <?php endif; ?>
+
 
         <li>
             <a href="logout.php">Uitloggen</a>
