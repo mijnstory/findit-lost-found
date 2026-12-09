@@ -8,7 +8,7 @@ if (!isset($_SESSION["user_id"])) {
     exit;
 }
 
-if ($_SESSION["role"] != "medewerker") {
+if (($_SESSION["role"] ?? "") != "medewerker") {
     die("Geen toegang tot deze pagina.");
 }
 
@@ -49,9 +49,9 @@ $stmt = $pdo->query("SELECT id, title FROM lost_items ORDER BY id DESC");
 $lostItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Haal de ingevulde filters op
-$category = trim(filter_input(INPUT_GET, "category") ?? "");
-$location = trim(filter_input(INPUT_GET, "location") ?? "");
-$date = filter_input(INPUT_GET, "date") ?? "";
+$category = trim((string) filter_input(INPUT_GET, "category"));
+$location = trim((string) filter_input(INPUT_GET, "location"));
+$date = (string) filter_input(INPUT_GET, "date");
 
 // Zoek gevonden voorwerpen met de filters
 $sql = "SELECT id, title FROM found_items
@@ -77,6 +77,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     $lostId = filter_input(INPUT_POST, "lost_item_id", FILTER_VALIDATE_INT);
     $foundId = filter_input(INPUT_POST, "found_item_id", FILTER_VALIDATE_INT);
+    $action = $_POST["action"] ?? "berekenen";
 
     if (!$lostId || !$foundId) {
         $message = "Selecteer twee geldige voorwerpen.";
@@ -99,30 +100,39 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             // Bereken de matchscore
             $matchscore = berekenMatchscore($lost, $found);
 
-            // Controleer of de match al bestaat
-            $stmt = $pdo->prepare(
-                "SELECT COUNT(*) FROM matches
-                 WHERE lost_item_id = ?
-                 AND found_item_id = ?
-                 AND status IN ('voorgesteld', 'geaccepteerd')"
-            );
+            // Alleen opslaan als de medewerker een match voorstelt
+            if ($action === "voorstellen") {
 
-            $stmt->execute([$lostId, $foundId]);
-
-            if ($stmt->fetchColumn() > 0) {
-                $message = "Deze match is al voorgesteld of geaccepteerd.";
-            } else {
-
-                // Sla het matchvoorstel op
+                // Controleer of de match al bestaat
                 $stmt = $pdo->prepare(
-                    "INSERT INTO matches
-                     (lost_item_id, found_item_id, status)
-                     VALUES (?, ?, 'voorgesteld')"
+                    "SELECT COUNT(*) FROM matches
+                     WHERE lost_item_id = ?
+                     AND found_item_id = ?
+                     AND status IN ('voorgesteld', 'geaccepteerd')"
                 );
 
                 $stmt->execute([$lostId, $foundId]);
 
-                $message = "Matchvoorstel succesvol opgeslagen!";
+                if ($stmt->fetchColumn() > 0) {
+                    $message = "Deze match is al voorgesteld of geaccepteerd.";
+                } else {
+
+                    // Sla het matchvoorstel en de matchscore op
+                    $stmt = $pdo->prepare(
+                        "INSERT INTO matches
+                         (lost_item_id, found_item_id, status, matchscore)
+                         VALUES (?, ?, 'voorgesteld', ?)"
+                    );
+
+                    $stmt->execute([$lostId, $foundId, $matchscore]);
+
+                    $message = "Matchvoorstel succesvol opgeslagen!";
+                }
+
+            } elseif ($action === "berekenen") {
+                $message = "Bekijk de matchscore voordat je een match voorstelt.";
+            } else {
+                $message = "Ongeldige actie.";
             }
         }
     }
@@ -185,6 +195,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <p>Lage overeenkomst.</p>
         <?php endif; ?>
 
+        <p>De medewerker beslist zelf of dit een goede match is.</p>
+
     <?php endif; ?>
 
     <h2>Voorwerpen koppelen</h2>
@@ -208,6 +220,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <?= isset($lostId) && $lostId == $item["id"] ? "selected" : "" ?>>
 
                     <?= htmlspecialchars($item["title"]) ?>
+                    (ID: <?= (int)$item["id"] ?>)
 
                 </option>
 
@@ -229,6 +242,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <?= isset($foundId) && $foundId == $item["id"] ? "selected" : "" ?>>
 
                     <?= htmlspecialchars($item["title"]) ?>
+                    (ID: <?= (int)$item["id"] ?>)
 
                 </option>
 
@@ -238,7 +252,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         <br><br>
 
-        <button type="submit">Match voorstellen</button>
+        <button type="submit" name="action" value="berekenen">
+            Matchscore berekenen
+        </button>
+
+        <button type="submit" name="action" value="voorstellen">
+            Match voorstellen
+        </button>
 
     </form>
 
