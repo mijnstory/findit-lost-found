@@ -1,3 +1,4 @@
+
 <?php
 // Start de sessie
 session_start();
@@ -8,8 +9,9 @@ if (!isset($_SESSION["user_id"])) {
     exit;
 }
 
-// Haal de databaseverbinding op
+// Haal de databaseverbinding en validatie op
 require_once "config/database.php";
+require_once "validate-lost.php";
 
 // Variabele voor meldingen
 $message = "";
@@ -18,22 +20,18 @@ $message = "";
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // Haal de ingevulde gegevens op
-    $title = trim($_POST["title"]);
-    $category = trim($_POST["category"]);
-    $description = trim($_POST["description"]);
-    $location = trim($_POST["location"]);
-    $lost_date = $_POST["lost_date"];
-    $secret_feature = trim($_POST["secret_feature"]);
+    $title = trim($_POST["title"] ?? "");
+    $category = trim($_POST["category"] ?? "");
+    $description = trim($_POST["description"] ?? "");
+    $location = trim($_POST["location"] ?? "");
+    $lost_date = $_POST["lost_date"] ?? "";
+    $secret_feature = trim($_POST["secret_feature"] ?? "");
 
-    // Controleer of verplichte velden zijn ingevuld
-    if (
-        empty($title) ||
-        empty($category) ||
-        empty($description) ||
-        empty($location) ||
-        empty($lost_date)
-    ) {
-        $message = "Vul alle verplichte velden in.";
+    // Controleer de verplichte velden
+    $fout = controleerVerliesmelding($_POST);
+
+    if ($fout !== null) {
+        $message = $fout;
     } else {
 
         // Voeg de verliesmelding toe aan de database

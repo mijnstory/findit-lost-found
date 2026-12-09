@@ -1,106 +1,202 @@
+
 <?php
-// Start de sessie
 session_start();
 
-// Controleer of de gebruiker is ingelogd
+// Alleen ingelogde gebruikers
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
     exit;
 }
 
-// Haal de databaseverbinding op
 require_once "config/database.php";
 
-// Haal alle gevonden voorwerpen op uit de database
-$stmt = $pdo->prepare(
-    "SELECT * FROM found_items
-    ORDER BY created_at DESC"
-);
+// Controleer gebruikersrol
+$isMedewerker = ($_SESSION["role"] ?? "") === "medewerker";
 
-// Voer de query uit
-$stmt->execute();
+// Filters zijn alleen voor medewerkers beschikbaar
+$category = $isMedewerker ? trim($_GET["category"] ?? "") : "";
+$location = $isMedewerker ? trim($_GET["location"] ?? "") : "";
+$foundDate = $isMedewerker ? trim($_GET["found_date"] ?? "") : "";
 
-// Haal alle gevonden voorwerpen op
+// Bouw de query veilig op
+$sql = "SELECT id, title, category, description,
+               location, found_date, status
+        FROM found_items
+        WHERE 1=1";
+
+$params = [];
+
+if ($isMedewerker) {
+    if ($category !== "") {
+        $sql .= " AND category = :category";
+        $params["category"] = $category;
+    }
+
+    if ($location !== "") {
+        $sql .= " AND location LIKE :location";
+        $params["location"] = "%" . $location . "%";
+    }
+
+    if ($foundDate !== "") {
+        $date = DateTimeImmutable::createFromFormat(
+            "!Y-m-d",
+            $foundDate
+        );
+
+        if (
+            !$date ||
+            $date->format("Y-m-d") !== $foundDate
+        ) {
+            http_response_code(400);
+            exit("Ongeldige datum.");
+        }
+
+        $sql .= " AND found_date = :found_date";
+        $params["found_date"] = $foundDate;
+    }
+}
+
+$sql .= " ORDER BY id DESC";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
 $foundItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Veilig weergeven van tekst
+function e($value) {
+    return htmlspecialchars(
+        (string)($value ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
+}
 ?>
 
 <!DOCTYPE html>
 <html lang="nl">
-
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
     <title>Gevonden voorwerpen - FindIt</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 
 <body>
 
-    <h1>Gevonden voorwerpen</h1>
+<h1>Gevonden voorwerpen</h1>
 
-    <!-- Controleer of er gevonden voorwerpen zijn -->
-    <?php if (count($foundItems) == 0): ?>
+<?php if ($isMedewerker): ?>
 
-        <p>Er zijn nog geen gevonden voorwerpen geregistreerd.</p>
+    <h2>Gevonden voorwerpen filteren</h2>
 
-    <?php else: ?>
+    <form method="GET" action="found-items.php">
 
-        <!-- Toon ieder gevonden voorwerp -->
-        <?php foreach ($foundItems as $item): ?>
+        <label for="category">Categorie</label>
+        <input
+            type="text"
+            id="category"
+            name="category"
+            value="<?= e($category) ?>"
+            placeholder="Bijvoorbeeld Elektronica"
+        >
 
-            <div>
+        <label for="location">Locatie</label>
+        <input
+            type="text"
+            id="location"
+            name="location"
+            value="<?= e($location) ?>"
+            placeholder="Bijvoorbeeld Amsterdam"
+        >
 
-                <h2>
-                    <?php echo htmlspecialchars($item["title"]); ?>
-                </h2>
+        <label for="found_date">Datum gevonden</label>
+        <input
+            type="date"
+            id="found_date"
+            name="found_date"
+            value="<?= e($foundDate) ?>"
+        >
 
-                <p>
-                    <strong>Categorie:</strong>
-                    <?php echo htmlspecialchars($item["category"]); ?>
-                </p>
+        <button type="submit">Filteren</button>
 
-                <p>
-                    <strong>Beschrijving:</strong>
-                    <?php echo htmlspecialchars($item["description"]); ?>
-                </p>
+        <a href="found-items.php">Filters wissen</a>
 
-                <p>
-                    <strong>Locatie:</strong>
-                    <?php echo htmlspecialchars($item["location"]); ?>
-                </p>
+    </form>
 
-                <p>
-                    <strong>Datum gevonden:</strong>
-                    <?php echo htmlspecialchars($item["found_date"]); ?>
-                </p>
+<?php endif; ?>
 
-                <p>
-                    <strong>Status:</strong>
-                    <?php echo htmlspecialchars($item["status"]); ?>
-                </p>
+<?php if (count($foundItems) === 0): ?>
 
-                <!-- Alleen medewerkers mogen de status aanpassen -->
-                <?php if ($_SESSION["role"] == "medewerker"): ?>
+    <p>Geen gevonden voorwerpen beschikbaar.</p>
 
-                    <p>
-                        <a href="update-status.php?id=<?php echo $item["id"]; ?>&type=found">
-                            Status wijzigen
-                        </a>
-                    </p>
+<?php else: ?>
+
+    <?php foreach ($foundItems as $item): ?>
+
+        <div class="found-item">
+
+            <h2><?= e($item["title"]) ?></h2>
+
+            <p>
+                <strong>Categorie:</strong>
+                <?= e($item["category"]) ?>
+            </p>
+
+            <p>
+                <strong>Beschrijving:</strong>
+
+                <?php if ($isMedewerker): ?>
+
+                    <?= nl2br(e($item["description"])) ?>
+
+                <?php else: ?>
+
+                    <em>
+                        Details zijn afgeschermd
+                        om de eigenaar te beschermen.
+                    </em>
 
                 <?php endif; ?>
+            </p>
 
-                <hr>
+            <p>
+                <strong>Locatie:</strong>
+                <?= e($item["location"]) ?>
+            </p>
 
-            </div>
+            <p>
+                <strong>Datum gevonden:</strong>
+                <?= e($item["found_date"]) ?>
+            </p>
 
-        <?php endforeach; ?>
+            <p>
+                <strong>Status:</strong>
+                <?= e($item["status"]) ?>
+            </p>
 
-    <?php endif; ?>
+            <?php if ($isMedewerker): ?>
 
-    <p>
-        <a href="dashboard.php">Terug naar dashboard</a>
-    </p>
+                <p>
+                    <a href="update-status.php?id=<?= (int)$item["id"] ?>&amp;type=found">
+                        Status wijzigen
+                    </a>
+                </p>
+
+            <?php endif; ?>
+
+            <hr>
+
+        </div>
+
+    <?php endforeach; ?>
+
+<?php endif; ?>
+
+<p>
+    <a href="dashboard.php">Terug naar dashboard</a>
+</p>
 
 </body>
-
 </html>
