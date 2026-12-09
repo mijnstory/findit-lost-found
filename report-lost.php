@@ -11,7 +11,7 @@ if (!isset($_SESSION["user_id"])) {
 
 // Haal de databaseverbinding en validatie op
 require_once "config/database.php";
-require_once "validate-lost.php";
+require_once "includes/validate-lost.php";
 
 // Variabele voor meldingen
 $message = "";

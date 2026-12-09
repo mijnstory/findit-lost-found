@@ -5,7 +5,7 @@ error_reporting(E_ALL);
 ini_set("display_errors", 1);
 
 // Laad de functie voor de matchstatus
-require_once __DIR__ . "/includes.php";
+require_once __DIR__ . "/includes/includes.php";
 
 // Start de sessie
 session_start();

@@ -34,7 +34,7 @@ C:\xampp\htdocs\findit-lost-found
 
 2. Start Apache en MySQL in XAMPP.
 3. Open phpMyAdmin.
-4. Importeer `database.sql`.
+4. Importeer `database/database.sql`.
 5. Open de applicatie via:
 
 ```text
